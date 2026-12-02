@@ -1,14 +1,22 @@
-using Microsoft.EntityFrameworkCore;
-var builder = WebApplication.CreateBuilder(args);
-var connectionString = builder.Configuration.GetConnectionString("BibliotecaContext") ?? throw new InvalidOperationException("Connection string 'BibliotecaContext' not found.");
+﻿using Microsoft.EntityFrameworkCore;
+using Biblioteca.Data;
 
-builder.Services.AddDbContext<BibliotecaContext>(options => options.UseSqlServer(connectionString));
+var builder = WebApplication.CreateBuilder(args);
+var connectionString = builder.Configuration.GetConnectionString("BibliotecaContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.");
+
+builder.Services.AddDbContext<LibraryContext>(options => options.UseSqlServer(connectionString));
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<LibraryContext>();
+    db.Database.Migrate(); // aplică migrările (înlocuiește Update-Database)
+    LibrarySeed.Seed(db);
+}
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {

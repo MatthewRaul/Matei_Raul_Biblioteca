@@ -2,20 +2,33 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Biblioteca.Models;
-
+using Biblioteca.Data;
+using System.Diagnostics;
 public class BooksController : Controller
 {
-    private readonly BibliotecaContext _context;
+    private readonly LibraryContext _context;
+    private readonly ILogger<BooksController> _logger;
 
-    public BooksController(BibliotecaContext context)
+    public BooksController(LibraryContext context, ILogger<BooksController> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     // GET: BOOKS
-    public async Task<IActionResult> Index()    
+    public async Task<IActionResult> Index()
     {
-        return View(await _context.Book.ToListAsync());
+        var sw = Stopwatch.StartNew();
+
+        // ---------- D · proiecție ----------
+        var rows = await _context.Book
+            .Select(b => new BookRow(b.Title,
+                b.Author!.FirstName + " " + b.Author.LastName,
+                b.Orders.Count))
+            .ToListAsync();
+
+        _logger.LogInformation("Index: {Ms} ms", sw.ElapsedMilliseconds);
+        return View(rows);
     }
 
     // GET: BOOKS/Details/5
@@ -47,7 +60,7 @@ public class BooksController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create([Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Create([Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (ModelState.IsValid)
         {
@@ -79,7 +92,7 @@ public class BooksController : Controller
     // For more details, see http://go.microsoft.com/fwlink/?LinkId=317598.
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Author,Price,GenreID,Genre")] Book book)
+    public async Task<IActionResult> Edit(int? id, [Bind("ID,Title,Year,Price,Description,AuthorID,Author,GenreID,Genre,Orders,Publishers")] Book book)
     {
         if (id != book.ID)
         {

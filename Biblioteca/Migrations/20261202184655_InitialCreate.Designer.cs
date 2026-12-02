@@ -4,12 +4,12 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
-
+using Biblioteca.Data;
 #nullable disable
 
 namespace Biblioteca.Migrations
 {
-    [DbContext(typeof(BibliotecaContext))]
+    [DbContext(typeof(LibraryContext))]
     [Migration("20261202184655_InitialCreate")]
     partial class InitialCreate
     {
