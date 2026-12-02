@@ -22,7 +22,8 @@ app.MapStaticAssets();
 
 app.MapControllerRoute(
     name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
+    pattern: "start",
+    defaults: new { controller="Home", action="Index"})
     .WithStaticAssets();
 
 
