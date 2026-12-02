@@ -19,22 +19,31 @@ public class AuthorsController : Controller
         return View(await _context.Author.ToListAsync());
     }
 
-    // GET: AUTHORS/Details/5
+    // GET: Authors/Details/5
     public async Task<IActionResult> Details(int? id)
     {
-        if (id == null)
-        {
-            return NotFound();
-        }
+        if (id == null) return NotFound();
 
-        var author = await _context.Author
-            .FirstOrDefaultAsync(m => m.ID == id);
-        if (author == null)
-        {
-            return NotFound();
-        }
+        var vm = await _context.Author
+            .AsNoTracking()
+            .Where(a => a.ID == id)
+            .Select(a => new AuthorDetailsViewModel
+            {
+                ID = a.ID,
+                FullName = a.FirstName + " " + a.LastName,
+                Books = a.Books
+                    .OrderBy(b => b.Title)
+                    .Select(b => new AuthorBookRow(b.Title,
+                        b.Genre != null ? b.Genre.Name : "",
+                        b.Price, b.Orders.Count))
+                    .ToList(),
+                TotalOrders = a.Books.Sum(b => b.Orders.Count),
+                AveragePrice = a.Books.Average(b => (decimal?)b.Price)
+            })
+            .FirstOrDefaultAsync();
 
-        return View(author);
+        if (vm == null) return NotFound();
+        return View(vm);
     }
 
     // GET: AUTHORS/Create

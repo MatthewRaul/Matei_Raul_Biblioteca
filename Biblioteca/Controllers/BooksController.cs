@@ -17,20 +17,28 @@ public class BooksController : Controller
 
     // GET: Books
     public async Task<IActionResult> Index(string? sortOrder, string? currentFilter,
-     string? searchString, int? pageNumber)
+    string? searchString, int? pageNumber, int? yearFrom, int? yearTo)
     {
         ViewData["CurrentSort"] = sortOrder;
         ViewData["TitleSortParm"] = sortOrder == "title" ? "title_desc" : "title";
         ViewData["PriceSortParm"] = sortOrder == "price" ? "price_desc" : "price";
+        ViewData["AuthorSortParm"] = sortOrder == "author" ? "author_desc" : "author";
 
         if (searchString != null) pageNumber = 1;
         else searchString = currentFilter;
+
         ViewData["CurrentFilter"] = searchString;
+        ViewData["YearFrom"] = yearFrom;
+        ViewData["YearTo"] = yearTo;
 
         var books = _context.Book.AsQueryable();
 
         if (!string.IsNullOrEmpty(searchString))
             books = books.Where(b => b.Title.Contains(searchString));
+
+        // [V3] A2: filtru după an, de la – până la
+        if (yearFrom != null) books = books.Where(b => b.Year >= yearFrom);
+        if (yearTo != null) books = books.Where(b => b.Year <= yearTo);
 
         books = sortOrder switch
         {
@@ -38,13 +46,15 @@ public class BooksController : Controller
             "title_desc" => books.OrderByDescending(b => b.Title),
             "price" => books.OrderBy(b => b.Price),
             "price_desc" => books.OrderByDescending(b => b.Price),
+            "author" => books.OrderBy(b => b.Author!.LastName).ThenBy(b => b.Author!.FirstName),
+            "author_desc" => books.OrderByDescending(b => b.Author!.LastName).ThenByDescending(b => b.Author!.FirstName),
             _ => books.OrderByDescending(b => b.Price) // [V2] B1: preț, descrescător
         };
 
         var rows = books.Select(b => new BookListItem(b.ID, b.Title,
             b.Author != null ? b.Author.FirstName + " " + b.Author.LastName : "",
             b.Genre != null ? b.Genre.Name : "",
-            b.Price, b.Orders.Count)); // fără ToListAsync
+            b.Price, b.Orders.Count));
 
         const int pageSize = 7; // [V1] A2: 7 cărți pe pagină
         return View(await PaginatedList<BookListItem>.CreateAsync(rows, pageNumber ?? 1, pageSize));

@@ -8,9 +8,14 @@
 <p><a asp-action="Create">Carte nouă</a></p>
 
 <form asp-action="Index" method="get" class="mb-3">
+    <input type="hidden" name="sortOrder" value="@ViewData["CurrentSort"]" />
     Caută după titlu:
     <input type="text" name="searchString" value="@ViewData["CurrentFilter"]" />
-    <button type="submit" class="btn btn-primary btn-sm">Caută</button>
+    An de la:
+    <input type="number" name="yearFrom" value="@ViewData["YearFrom"]" style="width:90px" />
+    până la:
+    <input type="number" name="yearTo" value="@ViewData["YearTo"]" style="width:90px" />
+    <button type="submit" class="btn btn-primary btn-sm">Filtrează</button>
     <a asp-action="Index">Toată lista</a>
 </form>
 
@@ -19,13 +24,22 @@
         <tr>
             <th>
                 <a asp-action="Index" asp-route-sortOrder="@ViewData["TitleSortParm"]"
-                   asp-route-currentFilter="@ViewData["CurrentFilter"]">Titlu</a>
+                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
+                   asp-route-yearFrom="@ViewData["YearFrom"]"
+                   asp-route-yearTo="@ViewData["YearTo"]">Titlu</a>
             </th>
-            <th>Autor</th>
+            <th>
+                <a asp-action="Index" asp-route-sortOrder="@ViewData["AuthorSortParm"]"
+                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
+                   asp-route-yearFrom="@ViewData["YearFrom"]"
+                   asp-route-yearTo="@ViewData["YearTo"]">Autor</a>
+            </th>
             <th>Gen</th>
             <th>
                 <a asp-action="Index" asp-route-sortOrder="@ViewData["PriceSortParm"]"
-                   asp-route-currentFilter="@ViewData["CurrentFilter"]">Preț</a>
+                   asp-route-currentFilter="@ViewData["CurrentFilter"]"
+                   asp-route-yearFrom="@ViewData["YearFrom"]"
+                   asp-route-yearTo="@ViewData["YearTo"]">Preț</a>
             </th>
             <th>Comenzi</th>
             <th></th>
@@ -50,6 +64,11 @@
     </tbody>
 </table>
 
+@if (!Model.Any())
+{
+    <p>Nu există cărți pentru filtrele alese.</p>
+}
+
 @{
     var prevDisabled = Model.HasPreviousPage ? "" : "disabled";
     var nextDisabled = Model.HasNextPage ? "" : "disabled";
@@ -58,9 +77,13 @@
 <a asp-action="Index" asp-route-sortOrder="@ViewData["CurrentSort"]"
    asp-route-pageNumber="@(Model.PageIndex - 1)"
    asp-route-currentFilter="@ViewData["CurrentFilter"]"
+   asp-route-yearFrom="@ViewData["YearFrom"]"
+   asp-route-yearTo="@ViewData["YearTo"]"
    class="btn btn-outline-primary @prevDisabled">Înapoi</a>
 <a asp-action="Index" asp-route-sortOrder="@ViewData["CurrentSort"]"
    asp-route-pageNumber="@(Model.PageIndex + 1)"
    asp-route-currentFilter="@ViewData["CurrentFilter"]"
+   asp-route-yearFrom="@ViewData["YearFrom"]"
+   asp-route-yearTo="@ViewData["YearTo"]"
    class="btn btn-outline-primary @nextDisabled">Înainte</a>
 <span class="ms-2">Pagina @Model.PageIndex din @Model.TotalPages</span>
