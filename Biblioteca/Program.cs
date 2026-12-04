@@ -6,6 +6,7 @@ using OllamaSharp;
 using Scalar.AspNetCore;
 using Biblioteca.Models;
 using Microsoft.Extensions.ML;
+using Biblioteca.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("BibliotecaContext") ?? throw new InvalidOperationException("Connection string 'LibraryContext' not found.");
@@ -26,9 +27,64 @@ builder.Services
     .FromFile(modelName: "BookRecommender",
               filePath: "MLModels/BookRecommender.zip",
               watchForChanges: true);
+builder.Services.AddScoped<RecommenderTrainer>();
+
+builder.Services
+    .AddPredictionEnginePool<BookText, GenrePrediction>()
+    .FromFile(modelName: "GenreClassifier",
+              filePath: "MLModels/GenreClassifier.zip",
+              watchForChanges: true);
 
 var app = builder.Build();
 app.MapLibraryApi();
+
+app.MapGet("/api/v2/readers/{id:int}/recommendations",
+    async (int id, int? top, LibraryContext db,
+           PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
+    {
+        var n = Math.Clamp(top ?? 5, 1, 20);
+
+        var rated = await db.Rating.Where(r => r.ReaderId == id)
+            .Select(r => r.BookID).ToListAsync();
+
+        var candidates = await db.Book.AsNoTracking()
+            .Where(b => !rated.Contains(b.ID))
+            .Select(b => new { b.ID, b.Title }).ToListAsync();
+
+        var recs = candidates
+            .Select(b => new RecommendationDto(b.ID, b.Title,
+                pool.Predict("BookRecommender",
+                    new BookRating { UserId = id, BookId = b.ID }).Score, false))
+            .Where(r => !float.IsNaN(r.Score))
+            .OrderByDescending(r => r.Score)
+            .Take(n).ToList();
+
+        if (recs.Count == 0) // cold start: R3 = cea mai mare medie, cu minimum N evaluări
+        {
+            const int minRatings = 170; // N ales de echipă
+
+            var best = await db.Rating.AsNoTracking()
+                .GroupBy(r => r.BookID)
+                .Select(g => new { BookId = g.Key, Avg = g.Average(r => (double)r.Stars), Count = g.Count() })
+                .Where(x => x.Count >= minRatings)
+                .OrderByDescending(x => x.Avg).ThenBy(x => x.BookId)
+                .Take(n)
+                .ToListAsync();
+
+            var ids = best.Select(x => x.BookId).ToList();
+            var titles = await db.Book.AsNoTracking()
+                .Where(b => ids.Contains(b.ID))
+                .ToDictionaryAsync(b => b.ID, b => b.Title);
+
+            recs = best
+                .Select(x => new RecommendationDto(x.BookId, titles[x.BookId],
+                    (float)Math.Round(x.Avg, 2), true))
+                .ToList();
+        }
+
+        return TypedResults.Ok(recs);
+    })
+.WithTags("Recomandări");
 
 app.MapPost("/api/v2/books/{id:int}/pitch", async (int id, LibraryContext db, IChatClient ai) =>
 {
