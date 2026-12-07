@@ -13,12 +13,10 @@ var connectionString = builder.Configuration.GetConnectionString("BibliotecaCont
 
 builder.Services.AddDbContext<LibraryContext>(options => options.UseSqlServer(connectionString));
 
-// Add services to the container.
 builder.Services.AddControllersWithViews();
 
 builder.Services.AddValidation();
 builder.Services.AddOpenApi();
-// Ollama ascultă local, pe portul 11434; numele modelului este cel din ollama list
 IChatClient chat = new OllamaApiClient(new Uri("http://localhost:11434"), "llama3.2");
 builder.Services.AddChatClient(chat);
 
@@ -35,54 +33,19 @@ builder.Services
               filePath: "MLModels/GenreClassifier.zip",
               watchForChanges: true);
 
+builder.Services.AddGrpc();
+builder.Services.AddScoped<RecommendationService>();
+
 var app = builder.Build();
 app.MapLibraryApi();
+app.MapGrpcService<RecommenderGrpcService>();
 
 app.MapGet("/api/v2/readers/{id:int}/recommendations",
-    async (int id, int? top, LibraryContext db,
-           PredictionEnginePool<BookRating, BookRatingPrediction> pool) =>
+    async (int id, int? top, RecommendationService service, CancellationToken ct) =>
     {
-        var n = Math.Clamp(top ?? 5, 1, 20);
-
-        var rated = await db.Rating.Where(r => r.ReaderId == id)
-            .Select(r => r.BookID).ToListAsync();
-
-        var candidates = await db.Book.AsNoTracking()
-            .Where(b => !rated.Contains(b.ID))
-            .Select(b => new { b.ID, b.Title }).ToListAsync();
-
-        var recs = candidates
-            .Select(b => new RecommendationDto(b.ID, b.Title,
-                pool.Predict("BookRecommender",
-                    new BookRating { UserId = id, BookId = b.ID }).Score, false))
-            .Where(r => !float.IsNaN(r.Score))
-            .OrderByDescending(r => r.Score)
-            .Take(n).ToList();
-
-        if (recs.Count == 0) // cold start: R3 = cea mai mare medie, cu minimum N evaluări
-        {
-            const int minRatings = 170; // N ales de echipă
-
-            var best = await db.Rating.AsNoTracking()
-                .GroupBy(r => r.BookID)
-                .Select(g => new { BookId = g.Key, Avg = g.Average(r => (double)r.Stars), Count = g.Count() })
-                .Where(x => x.Count >= minRatings)
-                .OrderByDescending(x => x.Avg).ThenBy(x => x.BookId)
-                .Take(n)
-                .ToListAsync();
-
-            var ids = best.Select(x => x.BookId).ToList();
-            var titles = await db.Book.AsNoTracking()
-                .Where(b => ids.Contains(b.ID))
-                .ToDictionaryAsync(b => b.ID, b => b.Title);
-
-            recs = best
-                .Select(x => new RecommendationDto(x.BookId, titles[x.BookId],
-                    (float)Math.Round(x.Avg, 2), true))
-                .ToList();
-        }
-
-        return TypedResults.Ok(recs);
+        var list = await service.RecommendAsync(id, top ?? 5, ct);
+        return TypedResults.Ok(list.Select(r =>
+            new RecommendationDto(r.BookId, r.Title, r.Score, r.Fallback)));
     })
 .WithTags("Recomandări");
 
@@ -108,20 +71,18 @@ app.MapGet("/api/v2/ask", async (string q, IChatClient ai) =>
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();               // /openapi/v1.json
-    app.MapScalarApiReference();    // /scalar
+    app.MapOpenApi();
+    app.MapScalarApiReference();
 }
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<LibraryContext>();
-    db.Database.Migrate(); // aplică migrările (înlocuiește Update-Database)
+    db.Database.Migrate();
     LibrarySeed.Seed(db);
 }
-// Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
