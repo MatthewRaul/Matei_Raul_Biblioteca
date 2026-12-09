@@ -1,0 +1,28 @@
+﻿syntax = "proto3";
+
+option csharp_namespace = "BibliotecaGrpc";
+
+package biblioteca;
+
+service Carti {
+  rpc GetCarti (CartiRequest) returns (CartiReply);
+  rpc StreamCarti (CartiRequest) returns (stream Carte);
+}
+
+message CartiRequest {
+  int32 count = 1;
+}
+
+message Carte {
+  string title = 1;
+  string author_first_name = 2;
+  string author_last_name = 3;
+  string genre = 4;
+  double price = 5;
+  int32 year = 6;
+  string description = 7;
+}
+
+message CartiReply {
+  repeated Carte carti = 1;
+}

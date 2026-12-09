@@ -35,6 +35,7 @@ builder.Services
 
 builder.Services.AddGrpc();
 builder.Services.AddScoped<RecommendationService>();
+builder.Services.AddSingleton<CartiCsv>();
 
 builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
     new OllamaApiClient(new Uri("http://localhost:11434"), "embeddinggemma"));
@@ -47,6 +48,11 @@ builder.Services.AddMcpServer()
 var app = builder.Build();
 app.MapLibraryApi();
 app.MapGrpcService<RecommenderGrpcService>();
+app.MapGrpcService<CartiGrpcService>();
+
+// C1: REST + JSON
+app.MapGet("/api/bench/carti", (int n, CartiCsv csv) => TypedResults.Ok(csv.Primele(n)))
+   .WithTags("Proiect · gRPC vs REST");
 app.MapMcp("/mcp");
 
 app.MapGet("/api/v2/readers/{id:int}/recommendations",
