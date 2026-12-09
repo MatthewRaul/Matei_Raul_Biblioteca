@@ -36,6 +36,10 @@ builder.Services
 builder.Services.AddGrpc();
 builder.Services.AddScoped<RecommendationService>();
 
+builder.Services.AddSingleton<IEmbeddingGenerator<string, Embedding<float>>>(
+    new OllamaApiClient(new Uri("http://localhost:11434"), "embeddinggemma"));
+builder.Services.AddSingleton<DocumentIndex>();
+
 builder.Services.AddMcpServer()
     .WithHttpTransport()
     .WithToolsFromAssembly();
@@ -85,6 +89,14 @@ using (var scope = app.Services.CreateScope())
     db.Database.Migrate();
     LibrarySeed.Seed(db);
 }
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<LibraryContext>();
+    var index = app.Services.GetRequiredService<DocumentIndex>();
+    await index.BuildAsync(db, Path.Combine(app.Environment.ContentRootPath, "Docs", "regulament.md"));
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
