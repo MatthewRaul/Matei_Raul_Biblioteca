@@ -1,8 +1,11 @@
 ﻿using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using BibliotecaGrpc;
 using Grpc.Core;
 using Grpc.Net.Client;
+
+Console.OutputEncoding = Encoding.UTF8;
 
 const string Address = "https://localhost:7080";
 const int ReaderId = 5;
@@ -18,7 +21,7 @@ int[] Volume = [10, 100, 1000, 10000];
 while (true)
 {
     Console.WriteLine();
-    Console.WriteLine("1 Unary · 2 Server streaming · 3 Client streaming · 4 gRPC vs REST · 0 Ieșire");
+    Console.WriteLine("1 Unary · 2 Server streaming · 3 Client streaming · 4 gRPC vs REST · 5 Volum ales · 0 Ieșire");
     Console.Write("> ");
     var choice = Console.ReadLine();
     try
@@ -29,12 +32,17 @@ while (true)
             case "2": await ServerStreaming(); break;
             case "3": await ClientStreaming(); break;
             case "4": await Benchmark(); break;
+            case "5": await VolumAles(); break;
             case "0": return;
         }
     }
     catch (RpcException ex)
     {
         Console.WriteLine($"RpcException: {ex.StatusCode} · {ex.Status.Detail}");
+    }
+    catch (HttpRequestException ex)
+    {
+        Console.WriteLine($"Serverul nu răspunde: {ex.Message}");
     }
 }
 
@@ -122,6 +130,28 @@ async Task Benchmark()
         var c3 = await Masoara(MasoaraStream, n);
         Console.WriteLine($"{n,6} | {Fmt(c1)} | {Fmt(c2)} | {Fmt(c3)}");
     }
+}
+
+async Task VolumAles()
+{
+    Console.Write("Câte cărți (1–10000)? ");
+    if (!int.TryParse(Console.ReadLine(), out var n) || n < 1 || n > 10000)
+    {
+        Console.WriteLine("Scrie un număr între 1 și 10000.");
+        return;
+    }
+
+    var c1 = await Masoara(MasoaraRest, n);
+    var c2 = await Masoara(MasoaraUnar, n);
+    var c3 = await Masoara(MasoaraStream, n);
+
+    Console.WriteLine($"C1 REST + JSON    : {Fmt(c1)}");
+    Console.WriteLine($"C2 gRPC unar      : {Fmt(c2)}");
+    Console.WriteLine($"C3 gRPC streaming : {Fmt(c3)}");
+
+    var castigator = new[] { ("C1 REST + JSON", c1.ms), ("C2 gRPC unar", c2.ms), ("C3 gRPC streaming", c3.ms) }
+        .MinBy(x => x.Item2);
+    Console.WriteLine($"Cel mai rapid la {n} cărți: {castigator.Item1}");
 }
 
 record CarteJson(string Title, string AuthorFirstName, string AuthorLastName,
